@@ -1,0 +1,1123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BrandForge Quiz — Answer Generator</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0a0a0a;
+      --surface: #111111;
+      --surface2: #1a1a1a;
+      --border: rgba(255,255,255,0.08);
+      --text: #ffffff;
+      --text-dim: rgba(255,255,255,0.5);
+      --accent: #a855f7;
+      --accent-glow: rgba(168,85,247,0.3);
+      --success: #22c55e;
+      --font-display: 'Syne', system-ui, sans-serif;
+      --font-body: 'Inter', system-ui, sans-serif;
+    }
+
+    @import url('https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=Inter:wght@300;400;500;600&display=swap');
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-body);
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+
+    /* Header */
+    .header {
+      text-align: center;
+      padding: 48px 24px 32px;
+      border-bottom: 1px solid var(--border);
+    }
+    .header h1 {
+      font-family: var(--font-display);
+      font-size: 36px;
+      font-weight: 800;
+      background: linear-gradient(135deg, #fff, var(--accent));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 8px;
+    }
+    .header p {
+      color: var(--text-dim);
+      font-size: 16px;
+      max-width: 600px;
+      margin: 0 auto;
+    }
+
+    /* Progress */
+    .progress-bar-container {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(10,10,10,0.95);
+      backdrop-filter: blur(12px);
+      padding: 12px 24px;
+      border-bottom: 1px solid var(--border);
+    }
+    .progress-track {
+      height: 4px;
+      background: var(--surface2);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), #c084fc);
+      border-radius: 2px;
+      transition: width 0.4s ease;
+      width: 0%;
+    }
+    .progress-label {
+      font-size: 12px;
+      color: var(--text-dim);
+      margin-top: 6px;
+      text-align: center;
+    }
+
+    /* Container */
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 32px 24px 120px;
+    }
+
+    /* Quiz Section */
+    .quiz-section {
+      display: none;
+    }
+    .quiz-section.active {
+      display: block;
+      animation: fadeIn 0.3s ease;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .section-badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: var(--accent);
+      background: rgba(168,85,247,0.1);
+      border: 1px solid rgba(168,85,247,0.2);
+      padding: 4px 12px;
+      border-radius: 20px;
+      margin-bottom: 12px;
+    }
+    .section-title {
+      font-family: var(--font-display);
+      font-size: 28px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+    .section-desc {
+      color: var(--text-dim);
+      font-size: 14px;
+      margin-bottom: 32px;
+    }
+
+    /* Questions */
+    .question {
+      margin-bottom: 28px;
+    }
+    .question label {
+      display: block;
+      font-weight: 500;
+      font-size: 15px;
+      margin-bottom: 8px;
+      color: rgba(255,255,255,0.9);
+    }
+    .question label .hint {
+      display: block;
+      font-size: 12px;
+      color: var(--text-dim);
+      font-weight: 400;
+      margin-top: 2px;
+    }
+
+    input[type="text"], textarea, select {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-family: var(--font-body);
+      font-size: 14px;
+      padding: 12px 16px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    input[type="text"]:focus, textarea:focus, select:focus {
+      border-color: rgba(168,85,247,0.4);
+      box-shadow: 0 0 0 3px rgba(168,85,247,0.1);
+    }
+    textarea { resize: vertical; min-height: 80px; }
+    select { cursor: pointer; }
+    select option { background: var(--surface); }
+
+    /* Multi-select chips */
+    .chip-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .chip {
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-dim);
+      transition: all 0.2s;
+      user-select: none;
+    }
+    .chip:hover { border-color: rgba(168,85,247,0.3); color: var(--text); }
+    .chip.selected {
+      background: rgba(168,85,247,0.15);
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
+    /* Range slider */
+    .range-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .range-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-top: 4px;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 3px;
+      background: var(--surface2);
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--accent);
+      cursor: pointer;
+      box-shadow: 0 0 10px var(--accent-glow);
+    }
+    .range-val {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--accent);
+      min-width: 24px;
+      text-align: center;
+    }
+
+    /* Navigation */
+    .nav-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(10,10,10,0.95);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      padding: 16px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 100;
+    }
+    .nav-btn {
+      font-family: var(--font-body);
+      font-size: 14px;
+      font-weight: 500;
+      padding: 10px 24px;
+      border-radius: 10px;
+      cursor: pointer;
+      border: none;
+      transition: all 0.2s;
+    }
+    .nav-btn.prev {
+      background: var(--surface2);
+      color: var(--text-dim);
+      border: 1px solid var(--border);
+    }
+    .nav-btn.prev:hover { color: var(--text); border-color: rgba(255,255,255,0.2); }
+    .nav-btn.prev:disabled { opacity: 0.3; cursor: not-allowed; }
+    .nav-btn.next {
+      background: linear-gradient(135deg, var(--accent), #9333ea);
+      color: white;
+      box-shadow: 0 0 20px var(--accent-glow);
+    }
+    .nav-btn.next:hover { box-shadow: 0 0 30px rgba(168,85,247,0.5); transform: translateY(-1px); }
+    .nav-step-count {
+      font-size: 13px;
+      color: var(--text-dim);
+    }
+
+    /* Results */
+    .results-container { display: none; }
+    .results-container.active { display: block; }
+
+    .result-tab-bar {
+      display: flex;
+      gap: 4px;
+      background: var(--surface);
+      border-radius: 12px;
+      padding: 4px;
+      margin-bottom: 24px;
+      overflow-x: auto;
+    }
+    .result-tab {
+      padding: 10px 20px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      color: var(--text-dim);
+      white-space: nowrap;
+      transition: all 0.2s;
+      font-family: var(--font-body);
+    }
+    .result-tab:hover { color: var(--text); }
+    .result-tab.active { background: var(--accent); color: white; }
+
+    .result-panel { display: none; }
+    .result-panel.active { display: block; }
+
+    .result-group {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    .result-group h3 {
+      font-family: var(--font-display);
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 16px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .result-field {
+      margin-bottom: 14px;
+    }
+    .result-field:last-child { margin-bottom: 0; }
+    .result-label {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-dim);
+      margin-bottom: 4px;
+    }
+    .result-value {
+      font-size: 14px;
+      line-height: 1.5;
+      color: rgba(255,255,255,0.85);
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      position: relative;
+      cursor: pointer;
+      transition: border-color 0.2s;
+    }
+    .result-value:hover { border-color: rgba(168,85,247,0.3); }
+    .result-value::after {
+      content: 'Click to copy';
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 10px;
+      color: var(--text-dim);
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+    .result-value:hover::after { opacity: 1; }
+    .result-value.copied { border-color: var(--success); }
+    .result-value.copied::after { content: 'Copied!'; color: var(--success); opacity: 1; }
+
+    .copy-all-btn {
+      display: block;
+      width: 100%;
+      padding: 14px;
+      margin-top: 24px;
+      background: linear-gradient(135deg, var(--accent), #9333ea);
+      color: white;
+      border: none;
+      border-radius: 12px;
+      font-family: var(--font-body);
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 0 20px var(--accent-glow);
+      transition: all 0.2s;
+    }
+    .copy-all-btn:hover { box-shadow: 0 0 30px rgba(168,85,247,0.5); transform: translateY(-1px); }
+
+    .start-over-btn {
+      display: block;
+      width: 100%;
+      padding: 12px;
+      margin-top: 12px;
+      background: var(--surface2);
+      color: var(--text-dim);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      font-family: var(--font-body);
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .start-over-btn:hover { color: var(--text); border-color: rgba(255,255,255,0.2); }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <h1>BrandForge Quiz</h1>
+  <p>Answer these quick questions about your brand. We'll generate all the answers you need for the BrandForge forms.</p>
+</div>
+
+<div class="progress-bar-container">
+  <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+  <div class="progress-label" id="progressLabel">Section 1 of 8</div>
+</div>
+
+<div class="container" id="quizContainer">
+  <!-- Sections are injected by JS -->
+</div>
+
+<div class="container results-container" id="resultsContainer">
+  <div class="section-badge">Your Answers</div>
+  <h2 class="section-title">BrandForge Form Answers</h2>
+  <p class="section-desc">Click any value to copy it. Then paste it directly into the BrandForge form fields.</p>
+
+  <div class="result-tab-bar" id="resultTabs"></div>
+  <div id="resultPanels"></div>
+
+  <button class="copy-all-btn" onclick="copyAllResults()">Copy All Answers as Text</button>
+  <button class="start-over-btn" onclick="startOver()">Start Over</button>
+</div>
+
+<div class="nav-bar" id="navBar">
+  <button class="nav-btn prev" id="prevBtn" onclick="navigate(-1)" disabled>Back</button>
+  <span class="nav-step-count" id="stepCount">Section 1 of 8</span>
+  <button class="nav-btn next" id="nextBtn" onclick="navigate(1)">Next</button>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+// QUIZ SECTIONS — simplified questions that map to BrandForge fields
+// ═══════════════════════════════════════════════════════
+
+const quizSections = [
+  // ── 1. BRAND BASICS ──
+  {
+    id: 'basics',
+    badge: 'Step 1',
+    title: 'Brand Basics',
+    desc: 'Tell us about your brand in plain terms.',
+    questions: [
+      { id: 'q_name', label: 'What is your brand / company name?', type: 'text', placeholder: 'e.g., Acme Corp' },
+      { id: 'q_what', label: 'What do you do? (One sentence)', type: 'text', placeholder: 'e.g., We build automated lead-capture systems for service businesses' },
+      { id: 'q_who', label: 'Who is your ideal customer?', type: 'textarea', placeholder: 'e.g., Small service business owners (plumbers, HVAC, cleaning) with 1-50 employees who are losing leads because they can\'t answer fast enough', hint: 'Be specific — industry, size, role, pain points' },
+      { id: 'q_problem', label: 'What problem do you solve?', type: 'textarea', placeholder: 'e.g., Service businesses lose thousands each month because they can\'t respond to leads fast enough, especially after hours' },
+      { id: 'q_solution', label: 'How do you solve it?', type: 'textarea', placeholder: 'e.g., We build 24/7 automated revenue systems that capture leads, respond instantly, book appointments, and follow up — so they never miss a sale' },
+      { id: 'q_result', label: 'What results do your customers get?', type: 'textarea', placeholder: 'e.g., 5-minute average response time, 30+ leads captured in first week, $2M+ in recovered revenue across all clients' },
+    ]
+  },
+
+  // ── 2. PERSONALITY & VALUES ──
+  {
+    id: 'personality',
+    badge: 'Step 2',
+    title: 'Personality & Values',
+    desc: 'If your brand were a person, who would they be?',
+    questions: [
+      { id: 'q_person', label: 'If your brand were a person at a party, how would people describe them?', type: 'textarea', placeholder: 'e.g., Sharp, confident, speaks with authority but isn\'t arrogant. The person you go to when you need real advice, not fluff.' },
+      { id: 'q_personality', label: 'Pick 3-5 personality traits', type: 'chips', options: ['Bold', 'Sophisticated', 'Approachable', 'Innovative', 'Trustworthy', 'Edgy', 'Warm', 'Professional', 'Playful', 'Authoritative', 'Minimal', 'Energetic', 'Rebellious', 'Elegant', 'Direct'] },
+      { id: 'q_values', label: 'What does your brand value most? (Pick 3-5)', type: 'chips', options: ['Innovation', 'Results', 'Transparency', 'Speed', 'Quality', 'Simplicity', 'Trust', 'Excellence', 'Community', 'Integrity', 'Growth', 'Precision', 'Reliability', 'Creativity', 'Empowerment'] },
+      { id: 'q_pisses_off', label: 'What pisses your brand off?', type: 'textarea', placeholder: 'e.g., Watching great businesses lose to mediocre ones because they don\'t have the right systems' },
+      { id: 'q_vision', label: 'What future are you building toward?', type: 'textarea', placeholder: 'e.g., A world where no service business loses a customer because they didn\'t answer fast enough' },
+    ]
+  },
+
+  // ── 3. VOICE & TONE ──
+  {
+    id: 'voice',
+    badge: 'Step 3',
+    title: 'Voice & Tone',
+    desc: 'How does your brand sound when it speaks?',
+    questions: [
+      { id: 'q_formal', label: 'Formal vs Casual', type: 'range', min: 1, max: 5, value: 4, leftLabel: 'Formal / Corporate', rightLabel: 'Casual / Conversational' },
+      { id: 'q_serious', label: 'Serious vs Playful', type: 'range', min: 1, max: 5, value: 3, leftLabel: 'Serious / Professional', rightLabel: 'Playful / Fun' },
+      { id: 'q_bold', label: 'Reserved vs Bold', type: 'range', min: 1, max: 5, value: 5, leftLabel: 'Reserved / Understated', rightLabel: 'Bold / Assertive' },
+      { id: 'q_technical', label: 'Technical vs Simple', type: 'range', min: 1, max: 5, value: 4, leftLabel: 'Technical / Jargon-heavy', rightLabel: 'Simple / Plain English' },
+      { id: 'q_emotion_primary', label: 'What should people FEEL when they encounter your brand?', type: 'text', placeholder: 'e.g., Trust — "These people know what they\'re doing."' },
+      { id: 'q_emotion_secondary', label: 'What secondary emotion should they feel?', type: 'text', placeholder: 'e.g., Urgency — "I\'m leaving money on the table right now."' },
+      { id: 'q_sample_bold', label: 'Write one bold sentence your brand would say on a billboard', type: 'text', placeholder: 'e.g., Your competitor answered that lead at 2am. Did you?' },
+    ]
+  },
+
+  // ── 4. ARCHETYPE ──
+  {
+    id: 'archetype',
+    badge: 'Step 4',
+    title: 'Brand Archetype',
+    desc: 'What drives your brand at a deeper level?',
+    questions: [
+      { id: 'q_drive', label: 'What drives your brand at its core?', type: 'select', options: [
+        { value: '', label: '— Select one —' },
+        { value: 'hero', label: 'Being the best, winning, helping others triumph (The Hero)' },
+        { value: 'magician', label: 'Transforming something broken into something extraordinary (The Magician)' },
+        { value: 'outlaw', label: 'Challenging the status quo, doing things differently (The Outlaw)' },
+        { value: 'creator', label: 'Building something new, creative self-expression (The Creator)' },
+        { value: 'ruler', label: 'Leading, organizing, creating order (The Ruler)' },
+        { value: 'sage', label: 'Teaching, sharing knowledge, seeking truth (The Sage)' },
+        { value: 'caregiver', label: 'Protecting, nurturing, serving others (The Caregiver)' },
+        { value: 'explorer', label: 'Exploring, pushing boundaries, discovering (The Explorer)' },
+        { value: 'everyman', label: 'Connecting, building community, being relatable (The Everyman)' },
+        { value: 'lover', label: 'Creating beauty, intimacy, desire (The Lover)' },
+        { value: 'jester', label: 'Bringing joy, humor, lightness (The Jester)' },
+        { value: 'innocent', label: 'Restoring simplicity, hope, purity (The Innocent)' },
+      ]},
+      { id: 'q_secondary_drive', label: 'What is your secondary drive?', type: 'select', options: [
+        { value: '', label: '— Select one —' },
+        { value: 'hero', label: 'The Hero' },
+        { value: 'magician', label: 'The Magician' },
+        { value: 'outlaw', label: 'The Outlaw' },
+        { value: 'creator', label: 'The Creator' },
+        { value: 'ruler', label: 'The Ruler' },
+        { value: 'sage', label: 'The Sage' },
+        { value: 'caregiver', label: 'The Caregiver' },
+        { value: 'explorer', label: 'The Explorer' },
+        { value: 'everyman', label: 'The Everyman' },
+        { value: 'lover', label: 'The Lover' },
+        { value: 'jester', label: 'The Jester' },
+        { value: 'innocent', label: 'The Innocent' },
+      ]},
+      { id: 'q_customer_feel', label: 'What do your best customers feel after working with you?', type: 'textarea', placeholder: 'e.g., Empowered — like they finally have a system that works without them.' },
+      { id: 'q_proudest', label: 'What customer feedback makes you proudest?', type: 'textarea', placeholder: 'e.g., "I wish I\'d found you a year ago." / "The ROI was immediate."' },
+    ]
+  },
+
+  // ── 5. VISUAL IDENTITY ──
+  {
+    id: 'visuals',
+    badge: 'Step 5',
+    title: 'Visual Identity',
+    desc: 'What does your brand look like?',
+    questions: [
+      { id: 'q_vibe', label: 'What is the overall visual vibe?', type: 'chips', options: ['Dark & Moody', 'Light & Clean', 'Colorful & Bold', 'Minimal & Elegant', 'Techy & Futuristic', 'Warm & Organic', 'Luxury & Premium', 'Playful & Fun'] },
+      { id: 'q_primary_color', label: 'Primary brand color (hex)', type: 'text', placeholder: 'e.g., #a855f7 (purple)' },
+      { id: 'q_bg_color', label: 'Background color (hex)', type: 'text', placeholder: 'e.g., #0a0a0a (near-black)' },
+      { id: 'q_text_color', label: 'Text color (hex)', type: 'text', placeholder: 'e.g., #ffffff (white)' },
+      { id: 'q_font_display', label: 'Display / headline font', type: 'text', placeholder: 'e.g., Syne, Clash Display, Space Grotesk' },
+      { id: 'q_font_body', label: 'Body / reading font', type: 'text', placeholder: 'e.g., Inter, DM Sans, Plus Jakarta Sans' },
+      { id: 'q_style_effects', label: 'What visual effects do you like? (pick all that apply)', type: 'chips', options: ['Glass / Blur effects', 'Gradients', 'Glow effects', 'Animations', 'Shadows', 'Grain / Noise', 'Minimal / None', 'Bold typography'] },
+    ]
+  },
+
+  // ── 6. MESSAGING & CTAs ──
+  {
+    id: 'messaging',
+    badge: 'Step 6',
+    title: 'Messaging & CTAs',
+    desc: 'Your key messages and calls to action.',
+    questions: [
+      { id: 'q_tagline', label: 'Your tagline (one line that captures your value)', type: 'text', placeholder: 'e.g., Revenue systems that capture leads, close deals, and run 24/7.' },
+      { id: 'q_value_prop_1', label: 'Value proposition #1', type: 'text', placeholder: 'e.g., Never miss a lead again — 5-minute avg response time, 24/7' },
+      { id: 'q_value_prop_2', label: 'Value proposition #2', type: 'text', placeholder: 'e.g., Automate your sales process — 99% uptime, handles booking + follow-up' },
+      { id: 'q_value_prop_3', label: 'Value proposition #3', type: 'text', placeholder: 'e.g., See real ROI, fast — clients see results in first 30 days' },
+      { id: 'q_primary_cta', label: 'What is your main call-to-action?', type: 'text', placeholder: 'e.g., Book Your Audit' },
+      { id: 'q_secondary_cta', label: 'What is your secondary CTA?', type: 'text', placeholder: 'e.g., See How It Works' },
+      { id: 'q_proof_points', label: 'List your proof points / stats (one per line)', type: 'textarea', placeholder: 'e.g.,\n$2M+ in recovered revenue\n99% system uptime\n5-minute average response time\n30+ leads captured per week' },
+    ]
+  },
+
+  // ── 7. AUDIENCE SEGMENTS ──
+  {
+    id: 'audience',
+    badge: 'Step 7',
+    title: 'Audience Segments',
+    desc: 'Who exactly are you talking to?',
+    questions: [
+      { id: 'q_seg1_name', label: 'Audience Segment 1 — Name', type: 'text', placeholder: 'e.g., Service Business Owner (Solo/Small)' },
+      { id: 'q_seg1_who', label: 'Who are they?', type: 'text', placeholder: 'e.g., Runs a cleaning/HVAC/trades business. 1-10 employees.' },
+      { id: 'q_seg1_pain', label: 'Their biggest pain?', type: 'text', placeholder: 'e.g., Missing leads after hours. Can\'t keep up with follow-ups.' },
+      { id: 'q_seg1_message', label: 'Key message for them', type: 'text', placeholder: 'e.g., "Your business runs 24/7. Your sales should too."' },
+      { id: 'q_seg2_name', label: 'Audience Segment 2 — Name (optional)', type: 'text', placeholder: 'e.g., Growth-Stage Business Owner' },
+      { id: 'q_seg2_who', label: 'Who are they?', type: 'text', placeholder: 'e.g., 10-50 employees. Already has some systems. Wants to scale.' },
+      { id: 'q_seg2_pain', label: 'Their biggest pain?', type: 'text', placeholder: 'e.g., Sales team is inconsistent. No single source of truth.' },
+      { id: 'q_seg2_message', label: 'Key message for them', type: 'text', placeholder: 'e.g., "Your pipeline has leaks. We plug them."' },
+    ]
+  },
+
+  // ── 8. BRAND STORY ──
+  {
+    id: 'story',
+    badge: 'Step 8',
+    title: 'Brand Story',
+    desc: 'The narrative arc behind your brand.',
+    questions: [
+      { id: 'q_story_problem', label: 'The Problem — What happens WITHOUT you?', type: 'textarea', placeholder: 'e.g., Service businesses are losing thousands every month because they can\'t answer leads fast enough.' },
+      { id: 'q_story_insight', label: 'The Turning Point — Your key insight', type: 'textarea', placeholder: 'e.g., The gap wasn\'t skill — it was systems. So we built the systems.' },
+      { id: 'q_story_solution', label: 'The Solution — What you do', type: 'textarea', placeholder: 'e.g., Revenue systems that capture leads, close deals, and run 24/7.' },
+      { id: 'q_story_proof', label: 'The Proof — Your results', type: 'textarea', placeholder: 'e.g., $2M+ recovered. 99% uptime. 5-minute response times.' },
+      { id: 'q_story_vision', label: 'The Vision — Where this is heading', type: 'textarea', placeholder: 'e.g., A world where no service business loses a customer because they didn\'t answer fast enough.' },
+    ]
+  },
+];
+
+
+// ═══════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════
+let currentSection = 0;
+const answers = {};
+
+// Load saved quiz progress
+try {
+  const saved = localStorage.getItem('brandforge_quiz');
+  if (saved) Object.assign(answers, JSON.parse(saved));
+} catch(e) {}
+
+function saveQuiz() {
+  try { localStorage.setItem('brandforge_quiz', JSON.stringify(answers)); } catch(e) {}
+}
+
+
+// ═══════════════════════════════════════════════════════
+// RENDER
+// ═══════════════════════════════════════════════════════
+function renderQuiz() {
+  const container = document.getElementById('quizContainer');
+  container.innerHTML = quizSections.map((sec, si) => `
+    <div class="quiz-section" data-section="${si}" id="section_${si}">
+      <div class="section-badge">${sec.badge}</div>
+      <h2 class="section-title">${sec.title}</h2>
+      <p class="section-desc">${sec.desc}</p>
+      ${sec.questions.map(q => renderQuestion(q)).join('')}
+    </div>
+  `).join('');
+
+  // Set saved values
+  Object.entries(answers).forEach(([id, val]) => {
+    if (Array.isArray(val)) {
+      // chips
+      document.querySelectorAll(`.chip[data-qid="${id}"]`).forEach(chip => {
+        if (val.includes(chip.dataset.value)) chip.classList.add('selected');
+      });
+    } else {
+      const el = document.querySelector(`[data-qid="${id}"]`);
+      if (el) el.value = val;
+    }
+  });
+
+  showSection(0);
+}
+
+function renderQuestion(q) {
+  let hint = q.hint ? `<span class="hint">${q.hint}</span>` : '';
+  let input = '';
+
+  switch(q.type) {
+    case 'text':
+      input = `<input type="text" data-qid="${q.id}" placeholder="${q.placeholder || ''}" value="${esc(answers[q.id] || '')}">`;
+      break;
+    case 'textarea':
+      input = `<textarea data-qid="${q.id}" placeholder="${q.placeholder || ''}" rows="3">${esc(answers[q.id] || '')}</textarea>`;
+      break;
+    case 'select':
+      input = `<select data-qid="${q.id}">
+        ${q.options.map(o => `<option value="${o.value}" ${answers[q.id] === o.value ? 'selected' : ''}>${o.label}</option>`).join('')}
+      </select>`;
+      break;
+    case 'chips':
+      const selected = answers[q.id] || [];
+      input = `<div class="chip-group">${q.options.map(o =>
+        `<div class="chip ${selected.includes(o) ? 'selected' : ''}" data-qid="${q.id}" data-value="${o}" onclick="toggleChip(this)">${o}</div>`
+      ).join('')}</div>`;
+      break;
+    case 'range':
+      const v = answers[q.id] !== undefined ? answers[q.id] : q.value;
+      input = `
+        <div class="range-row">
+          <input type="range" data-qid="${q.id}" min="${q.min}" max="${q.max}" value="${v}" oninput="this.nextElementSibling.textContent=this.value">
+          <span class="range-val">${v}</span>
+        </div>
+        <div class="range-labels"><span>${q.leftLabel}</span><span>${q.rightLabel}</span></div>`;
+      break;
+  }
+
+  return `<div class="question"><label>${q.label}${hint}</label>${input}</div>`;
+}
+
+function esc(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+
+// ═══════════════════════════════════════════════════════
+// NAVIGATION
+// ═══════════════════════════════════════════════════════
+function showSection(idx) {
+  collectCurrentAnswers();
+  document.querySelectorAll('.quiz-section').forEach(s => s.classList.remove('active'));
+  const sec = document.getElementById(`section_${idx}`);
+  if (sec) sec.classList.add('active');
+  currentSection = idx;
+  updateProgress();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function navigate(dir) {
+  collectCurrentAnswers();
+  const next = currentSection + dir;
+  if (next < 0) return;
+  if (next >= quizSections.length) {
+    generateResults();
+    return;
+  }
+  showSection(next);
+}
+
+function updateProgress() {
+  const total = quizSections.length;
+  const pct = ((currentSection + 1) / total) * 100;
+  document.getElementById('progressFill').style.width = pct + '%';
+  document.getElementById('progressLabel').textContent = `Section ${currentSection + 1} of ${total}`;
+  document.getElementById('stepCount').textContent = `Section ${currentSection + 1} of ${total}`;
+  document.getElementById('prevBtn').disabled = currentSection === 0;
+  document.getElementById('nextBtn').textContent = currentSection === total - 1 ? 'Generate Answers' : 'Next';
+}
+
+
+// ═══════════════════════════════════════════════════════
+// CHIP TOGGLE
+// ═══════════════════════════════════════════════════════
+function toggleChip(el) {
+  el.classList.toggle('selected');
+  collectCurrentAnswers();
+}
+
+
+// ═══════════════════════════════════════════════════════
+// COLLECT ANSWERS
+// ═══════════════════════════════════════════════════════
+function collectCurrentAnswers() {
+  // Text, textarea, select, range
+  document.querySelectorAll('input[data-qid], textarea[data-qid], select[data-qid]').forEach(el => {
+    const id = el.dataset.qid;
+    answers[id] = el.type === 'range' ? parseInt(el.value) : el.value;
+  });
+
+  // Chips
+  const chipGroups = {};
+  document.querySelectorAll('.chip').forEach(chip => {
+    const id = chip.dataset.qid;
+    if (!chipGroups[id]) chipGroups[id] = [];
+    if (chip.classList.contains('selected')) chipGroups[id].push(chip.dataset.value);
+  });
+  Object.entries(chipGroups).forEach(([id, vals]) => answers[id] = vals);
+
+  saveQuiz();
+}
+
+
+// ═══════════════════════════════════════════════════════
+// ARCHETYPE DATA LOOKUP
+// ═══════════════════════════════════════════════════════
+const archetypeData = {
+  hero: {
+    name: 'The Hero', desire: 'Prove worth through courageous action and triumph',
+    promise: '"We make you the best version of yourself"',
+    fear: 'Weakness, vulnerability, being seen as incompetent',
+    strategy: 'Become as strong and competent as possible, then prove it',
+    gift: 'Inspiration, courage, the ability to rise and conquer',
+    shadow: 'The Bully — using strength to dominate rather than protect',
+  },
+  magician: {
+    name: 'The Magician', desire: 'Transform the broken into the extraordinary',
+    promise: '"We make the impossible feel effortless"',
+    fear: 'Being seen as smoke and mirrors; unintended negative consequences',
+    strategy: 'Develop a vision, then build the system to make it real',
+    gift: 'Turning chaos into order, potential into results',
+    shadow: 'The Manipulator — overpromising, making things seem more magical than they are',
+  },
+  outlaw: {
+    name: 'The Outlaw', desire: 'Break the rules that don\'t serve people',
+    promise: '"We challenge what\'s broken and build what should exist"',
+    fear: 'Being powerless, co-opted, or becoming the establishment',
+    strategy: 'Disrupt, shock, challenge — break what\'s broken',
+    gift: 'Radical freedom, revolution, authentic disruption',
+    shadow: 'The Criminal — destruction for its own sake, chaos without purpose',
+  },
+  creator: {
+    name: 'The Creator', desire: 'Create something of enduring value',
+    promise: '"We build things that didn\'t exist before"',
+    fear: 'Mediocrity, being unoriginal, failed vision',
+    strategy: 'Develop artistic skill and creative control',
+    gift: 'Innovation, imagination, bringing visions to life',
+    shadow: 'The Perfectionist — never shipping, over-engineering, paralysis',
+  },
+  ruler: {
+    name: 'The Ruler', desire: 'Create order, structure, and prosperity',
+    promise: '"We bring control and stability to chaos"',
+    fear: 'Chaos, being overthrown, losing control',
+    strategy: 'Lead, set standards, exercise power responsibly',
+    gift: 'Order, prosperity, stability, leadership',
+    shadow: 'The Tyrant — controlling, rigid, authoritarian',
+  },
+  sage: {
+    name: 'The Sage', desire: 'Discover truth and share knowledge',
+    promise: '"We help you understand and make better decisions"',
+    fear: 'Being misled, ignorance, being duped',
+    strategy: 'Seek information, analyze, share wisdom',
+    gift: 'Wisdom, intelligence, clear thinking',
+    shadow: 'The Ivory Tower — detached from reality, overthinking, analysis paralysis',
+  },
+  caregiver: {
+    name: 'The Caregiver', desire: 'Protect and care for others',
+    promise: '"We take care of you so you can focus on what matters"',
+    fear: 'Selfishness, ingratitude, being unable to help',
+    strategy: 'Do things for others, anticipate needs',
+    gift: 'Generosity, compassion, genuine care',
+    shadow: 'The Martyr — enabling dependency, guilt-tripping, self-sacrifice',
+  },
+  explorer: {
+    name: 'The Explorer', desire: 'Experience freedom and discover new frontiers',
+    promise: '"We help you break free and discover what\'s possible"',
+    fear: 'Being trapped, conformity, emptiness',
+    strategy: 'Seek new experiences, push boundaries',
+    gift: 'Autonomy, ambition, the freedom to find yourself',
+    shadow: 'The Drifter — never committing, always searching, never arriving',
+  },
+  everyman: {
+    name: 'The Everyman', desire: 'Connect and belong',
+    promise: '"We\'re just like you — and we get it"',
+    fear: 'Being left out, standing out, pretentiousness',
+    strategy: 'Be real, be down-to-earth, use common sense',
+    gift: 'Realism, empathy, authenticity, community',
+    shadow: 'The Victim — playing helpless, avoiding responsibility',
+  },
+  lover: {
+    name: 'The Lover', desire: 'Create intimacy, beauty, and connection',
+    promise: '"We make you feel something"',
+    fear: 'Being unwanted, alone, unloved',
+    strategy: 'Become desirable in appearance, communication, and experience',
+    gift: 'Passion, gratitude, appreciation, beauty',
+    shadow: 'The Seducer — manipulating through desire, empty aesthetics',
+  },
+  jester: {
+    name: 'The Jester', desire: 'Live in the moment and bring joy',
+    promise: '"We make everything more fun"',
+    fear: 'Being boring, being seen as frivolous',
+    strategy: 'Be funny, playful, make people laugh',
+    gift: 'Joy, relief, lightness, seeing humor in everything',
+    shadow: 'The Fool — cruelty disguised as humor, avoiding seriousness',
+  },
+  innocent: {
+    name: 'The Innocent', desire: 'Experience paradise, simplicity, and happiness',
+    promise: '"We make things simple and pure again"',
+    fear: 'Doing something wrong, being punished, complexity',
+    strategy: 'Do things right, be optimistic, keep it simple',
+    gift: 'Faith, optimism, simplicity, trust',
+    shadow: 'The Denier — ignoring problems, toxic positivity, naivety',
+  },
+};
+
+
+// ═══════════════════════════════════════════════════════
+// GENERATE RESULTS — maps quiz answers → BrandForge fields
+// ═══════════════════════════════════════════════════════
+function generateResults() {
+  collectCurrentAnswers();
+
+  const a = answers;
+  const name = a.q_name || 'Your Brand';
+  const personality = (a.q_personality || []).join(', ');
+  const values = (a.q_values || []).join(', ');
+  const vibes = (a.q_vibe || []).join(', ');
+  const effects = (a.q_style_effects || []).join(', ');
+  const primary = archetypeData[a.q_drive] || {};
+  const secondary = archetypeData[a.q_secondary_drive] || {};
+  const proofList = (a.q_proof_points || '').split('\n').filter(l => l.trim());
+
+  const results = {
+    // ── BRAND GUIDELINES ──
+    'Brand Guidelines': {
+      'Brand Foundation': {
+        'Brand Name': a.q_name,
+        'Tagline': a.q_tagline,
+        'Mission Statement': a.q_what ? `${name} exists to ${a.q_what.charAt(0).toLowerCase() + a.q_what.slice(1)}` : '',
+        'Vision Statement': a.q_vision,
+        'Core Values': values,
+        'Target Audience': a.q_who,
+        'Brand Personality': personality,
+      },
+      'Colors & Typography': {
+        'Color Philosophy': vibes ? `A ${vibes.toLowerCase()} palette that reinforces ${name}'s ${personality.split(',')[0]?.trim().toLowerCase() || 'bold'} personality.` : '',
+        'Primary Color — Accent': a.q_primary_color || '#a855f7',
+        'Primary Color — Background': a.q_bg_color || '#0a0a0a',
+        'Primary Color — Text': a.q_text_color || '#ffffff',
+        'Background Color Usage %': '80',
+        'Text/UI Color Usage %': '15',
+        'Accent Color Usage %': '5',
+        'Core Color Principle': a.q_primary_color ? `Three colors create infinite possibilities through opacity. ${a.q_primary_color} is reserved for high-impact moments like CTAs and key highlights.` : '',
+        'Primary / Display Font': a.q_font_display || 'Syne',
+        'Primary Font Description': a.q_font_display ? `Clean, high-end display typeface for headlines and key moments` : '',
+        'Primary Font Weight(s)': 'Bold 700, SemiBold 600',
+        'Secondary / Body Font': a.q_font_body || 'Inter',
+        'Secondary Font Description': a.q_font_body ? `Variable font for body copy, navigation, and UI elements` : '',
+        'Secondary Font Weight(s)': 'Regular 400, Medium 500',
+        'Font Pairing Notes': a.q_font_display && a.q_font_body ? `Never use ${a.q_font_display} below 18px. Always pair ${a.q_font_display} headlines with ${a.q_font_body} body text.` : '',
+      },
+      'Logo & Visual Elements': {
+        'Logo Variants': `Primary Logo — website headers, marketing materials\nIcon Only — favicons, social avatars, small spaces\nWordmark — email signatures, documents`,
+        'Clear Space Rule': `Maintain minimum clear space equal to the height of the logo icon on all sides.`,
+        'Minimum Digital Size': '120px width',
+        'Minimum Print Size': '1 inch / 25mm',
+        'Photography Mood': vibes ? `${vibes}. High contrast with ${(a.q_bg_color || '#0a0a0a') === '#0a0a0a' || (a.q_bg_color || '').toLowerCase().includes('0a') ? 'deep shadows' : 'clean lighting'}.` : '',
+        'Icon Style': 'Outline, 1.5px stroke, rounded caps',
+        'Icon Library': 'Lucide or Heroicons',
+      },
+      'UI Components & Layout': {
+        'Primary CTA Button Label': a.q_primary_cta || 'Get Started',
+        'Primary CTA Style': effects.includes('Glass') || effects.includes('Glow')
+          ? `Background: rgba(10,10,10,0.8) + backdrop-blur\nBorder: Gradient with accent shimmer\nGlow: box-shadow 0 0 40px ${a.q_primary_color || '#a855f7'}35`
+          : `Solid accent background (${a.q_primary_color || '#a855f7'})\nWhite text, rounded corners, subtle shadow on hover`,
+        'Secondary Button Label': a.q_secondary_cta || 'Learn More',
+        'Secondary Button Style': effects.includes('Glass') ? 'Glass effect / transparent background, border-white/20' : 'Outlined, border with accent color, transparent background',
+        'Standard Card Style': effects.includes('Glass') ? 'bg-white/5, border-white/10, backdrop-blur, rounded-2xl, hover: border-accent/30' : 'bg-surface, border-subtle, rounded-xl, hover: slight elevation',
+        'Navigation Style': effects.includes('Glass') ? 'Glassmorphic pill navigation, floating with backdrop blur and gradient border' : 'Clean fixed navigation, subtle bottom border, brand background',
+        'Mobile Navigation': 'Hamburger menu → fullscreen overlay',
+        'Grid Columns': '4 equal-width columns',
+        'Grid Gutter': '1.5rem (24px)',
+        'Max Container Width': '1920px',
+      },
+      'Visual Effects & Rules': {
+        'Glass — Subtle Level': effects.includes('Glass') ? 'bg-white/5, backdrop-blur — for cards & containers' : 'N/A — using solid surfaces',
+        'Glass — Medium Level': effects.includes('Glass') ? 'bg-white/10, backdrop-blur-md — for modals & overlays' : 'N/A',
+        'Glass — Strong Level': effects.includes('Glass') ? 'bg-white/15, backdrop-blur-lg — for navigation & premium elements' : 'N/A',
+        'Gradient Styles': effects.includes('Gradients') ? `Background: linear-gradient(135deg, ${a.q_bg_color || '#0a0a0a'}, #1a1a1a)\nGlow: radial-gradient(circle, ${a.q_primary_color || '#a855f7'}20, transparent)` : 'Minimal gradient use — primarily solid fills',
+        'Animation & Motion': effects.includes('Animations') ? `Shimmer: rotating gradient on border for CTAs\nHover Glow: increased box-shadow opacity\nFade In: opacity 0→1, translateY 20→0` : 'Subtle transitions only — hover states and page transitions',
+        'Core Design Principle': `${values.split(',')[0]?.trim() || 'Simplicity'} guides every visual decision. Constraint is the source of visual power and brand recognition.`,
+      },
+    },
+
+    // ── VOICE & TONE ──
+    'Voice & Tone': {
+      'Voice DNA': {
+        'Brand Persona': a.q_person,
+        'One-sentence Voice Summary': a.q_sample_bold ? `We speak with the confidence of someone who's done it, the clarity of someone who teaches it, and the directness of someone who respects your time. "${a.q_sample_bold}"` : '',
+        'Pillar 1 — Confident': `We state facts, not opinions. We lead with proof.`,
+        'Pillar 1 — Sounds Like': a.q_result ? a.q_result.split('.')[0] + '.' : '',
+        'Pillar 2 — Clear': `Short sentences. No jargon. Anyone could understand it.`,
+        'Pillar 3 — Direct': `We get to the point. We respect people's time.`,
+        'Formal ↔ Casual': a.q_formal || 4,
+        'Serious ↔ Playful': a.q_serious || 3,
+        'Reserved ↔ Bold': a.q_bold || 5,
+        'Technical ↔ Simple': a.q_technical || 4,
+        'Primary Emotion to Evoke': a.q_emotion_primary,
+        'Secondary Emotion': a.q_emotion_secondary,
+      },
+      'Tone & Messaging': {
+        'Landing Page Tone': `Bold, high-conviction — "${a.q_tagline || a.q_sample_bold || ''}"`,
+        'Feature Descriptions Tone': `Clear, benefit-driven — focused on outcomes not features`,
+        'Blog / Educational Tone': `Insightful, generous — "Here's the exact workflow we use."`,
+        'Email Tone': `Warm, professional, personal`,
+        'Social Media Tone': a.q_sample_bold ? `Punchy, relatable — "${a.q_sample_bold}"` : 'Punchy, relatable, direct',
+        'Support / Onboarding Tone': `Patient, clear, encouraging — "You're all set. Here's what happens next."`,
+        'Brand Promise': a.q_solution ? `${name} ${a.q_solution.charAt(0).toLowerCase() + a.q_solution.slice(1)}` : '',
+        'Value Proposition 1': a.q_value_prop_1,
+        'Value Proposition 2': a.q_value_prop_2,
+        'Value Proposition 3': a.q_value_prop_3,
+        'Proof Points': proofList.join('\n'),
+      },
+      'Audience & Channels': {
+        'Segment 1 Name': a.q_seg1_name,
+        'Segment 1 — Who': a.q_seg1_who,
+        'Segment 1 — Pain': a.q_seg1_pain,
+        'Segment 1 — Message': a.q_seg1_message,
+        'Segment 2 Name': a.q_seg2_name,
+        'Segment 2 — Who': a.q_seg2_who,
+        'Segment 2 — Pain': a.q_seg2_pain,
+        'Segment 2 — Message': a.q_seg2_message,
+        'Website / Landing Pages': `Hero headline formula: Outcome + Timeframe + Qualifier\nMax 30 words per paragraph. CTA above fold and after each section.`,
+        'Email': `Subject lines: lowercase, curiosity-driven, under 6 words.\nMax 150 words for cold outreach. One CTA per email.`,
+        'Social Media': `Short-form: under 200 chars. Long-form: 150-300 words.\nContent pillars: Results 40%, Education 30%, Behind scenes 15%, CTA 15%`,
+      },
+      'Language & CTAs': {
+        'Primary CTAs': a.q_primary_cta,
+        'Secondary CTAs': a.q_secondary_cta,
+        'Headline Formulas': `[Outcome] + [Timeframe]: "${a.q_value_prop_1 || '30+ leads in your first week.'}"\n[Pain point] + [Resolution]: "Missing leads at 2am? Not anymore."\n[Question that stings]: "How many leads did you lose last night?"\n[Simple promise]: "${a.q_tagline || 'Never miss a lead again.'}"`,
+      },
+      'Storytelling': {
+        'The Problem (without you)': a.q_story_problem || a.q_problem,
+        'The Turning Point': a.q_story_insight,
+        'The Solution': a.q_story_solution || a.q_solution,
+        'The Proof': a.q_story_proof || proofList.join('. '),
+        'The Vision': a.q_story_vision || a.q_vision,
+      },
+    },
+
+    // ── ARCHETYPE ──
+    'Brand Archetype': {
+      'Archetype Discovery': {
+        'Core Drive': primary.name ? `${primary.name} — ${primary.desire}` : '',
+        'Customer Emotion After Working With You': a.q_customer_feel,
+        'If Brand Disappeared, World Loses': a.q_story_problem ? `${a.q_who?.split('.')[0] || 'Our customers'} would go back to ${a.q_problem?.split('.')[0]?.toLowerCase() || 'their old problems'}.` : '',
+        'Proudest Customer Feedback': a.q_proudest,
+        'What Pisses Your Brand Off': a.q_pisses_off,
+        'Primary Archetype': primary.name || '',
+        'Secondary Archetype': secondary.name || '',
+      },
+      'Primary & Secondary Deep Dive': {
+        'Primary — Core Desire': primary.desire || '',
+        'Primary — Brand Promise': primary.promise || '',
+        'Primary — Greatest Fear': primary.fear || '',
+        'Primary — Strategy': primary.strategy || '',
+        'Primary — Gift to the World': primary.gift || '',
+        'How It Shows in What We Build': a.q_solution ? `Our systems ${a.q_solution.charAt(0).toLowerCase() + a.q_solution.slice(1)}` : '',
+        'How It Shows in How We Sell': primary.name === 'The Magician' ? `We show the gap between where they are and where they could be.` : primary.name === 'The Hero' ? `We prove we can get results — then invite them to join.` : `We lead with proof and let the work speak for itself.`,
+        'How It Shows in How We Communicate': `We speak with ${(a.q_personality || ['confidence'])[0]?.toLowerCase() || 'confidence'}. We let the ${primary.name === 'The Magician' ? 'transformation' : 'results'} speak for ${primary.name === 'The Magician' ? 'itself' : 'themselves'}.`,
+        'Blend Ratio — Primary %': '70',
+        'Secondary — Why Not Primary': secondary.name ? `We don't position ourselves as ${secondary.name} — but that energy comes out when ${primary.name === 'The Magician' ? 'a client is struggling and needs someone to fight for them' : 'the moment calls for it'}.` : '',
+      },
+      'Shadow & Tension': {
+        'Primary Shadow': primary.shadow || '',
+        'Warning Sign 1': primary.name === 'The Magician' ? `Marketing claims we can't consistently back up` : primary.name === 'The Hero' ? `Being so focused on winning that we steamroll client input` : `Losing sight of our core promise in pursuit of growth`,
+        'How to Correct It': `Every claim must link to a real case study or data point`,
+        'Secondary Shadow': secondary.shadow || '',
+        'The Productive Tension': primary.name && secondary.name ? `${primary.name} says "${primary.promise?.replace(/"/g, '') || 'watch this'}." ${secondary.name} says "${secondary.promise?.replace(/"/g, '') || 'we fight for this'}." The tension creates a brand that feels both ${primary.name === 'The Magician' ? 'effortless and earned' : 'strong and approachable'}.` : '',
+      },
+      'Personality & Character': {
+        'Character Name': `"The ${(a.q_personality || ['Builder'])[0]}"`,
+        'Energy': a.q_person ? a.q_person.split('.')[0] : '',
+        'Greatest Strength': primary.gift || '',
+        'Greatest Flaw': primary.name === 'The Magician' ? 'Impatient with inefficiency. Can come across as too direct.' : primary.name === 'The Hero' ? 'Can push too hard. Doesn\'t always pause to listen.' : 'High standards that can feel intimidating.',
+        'What They Value Most': values.split(',').slice(0, 3).join('. ') + '.',
+        'What They Can\'t Stand': a.q_pisses_off ? a.q_pisses_off.split('.')[0] : '',
+        'The ONE Defining Emotion': a.q_emotion_primary,
+      },
+    },
+  };
+
+  renderResults(results);
+}
+
+
+// ═══════════════════════════════════════════════════════
+// RENDER RESULTS
+// ═══════════════════════════════════════════════════════
+function renderResults(results) {
+  document.getElementById('quizContainer').style.display = 'none';
+  document.getElementById('navBar').style.display = 'none';
+  document.getElementById('resultsContainer').classList.add('active');
+  document.getElementById('progressFill').style.width = '100%';
+  document.getElementById('progressLabel').textContent = 'Complete — your answers are ready!';
+
+  const tabs = Object.keys(results);
+  document.getElementById('resultTabs').innerHTML = tabs.map((t, i) =>
+    `<button class="result-tab ${i === 0 ? 'active' : ''}" onclick="switchResultTab(${i})">${t}</button>`
+  ).join('');
+
+  document.getElementById('resultPanels').innerHTML = tabs.map((tab, ti) => {
+    const groups = results[tab];
+    return `<div class="result-panel ${ti === 0 ? 'active' : ''}" data-panel="${ti}">
+      ${Object.entries(groups).map(([groupName, fields]) => `
+        <div class="result-group">
+          <h3>${groupName}</h3>
+          ${Object.entries(fields).filter(([,v]) => v && String(v).trim()).map(([label, value]) => `
+            <div class="result-field">
+              <div class="result-label">${label}</div>
+              <div class="result-value" onclick="copyValue(this)">${esc(String(value))}</div>
+            </div>
+          `).join('')}
+        </div>
+      `).join('')}
+    </div>`;
+  }).join('');
+
+  // Store for copy-all
+  window._allResults = results;
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function switchResultTab(idx) {
+  document.querySelectorAll('.result-tab').forEach((t, i) => t.classList.toggle('active', i === idx));
+  document.querySelectorAll('.result-panel').forEach((p, i) => p.classList.toggle('active', i === idx));
+}
+
+function copyValue(el) {
+  const text = el.textContent.trim();
+  navigator.clipboard.writeText(text).then(() => {
+    el.classList.add('copied');
+    setTimeout(() => el.classList.remove('copied'), 1500);
+  });
+}
+
+function copyAllResults() {
+  if (!window._allResults) return;
+  let text = '';
+  Object.entries(window._allResults).forEach(([tab, groups]) => {
+    text += `\n═══ ${tab.toUpperCase()} ═══\n`;
+    Object.entries(groups).forEach(([group, fields]) => {
+      text += `\n── ${group} ──\n`;
+      Object.entries(fields).forEach(([label, value]) => {
+        if (value && String(value).trim()) text += `${label}: ${value}\n`;
+      });
+    });
+  });
+  navigator.clipboard.writeText(text.trim()).then(() => {
+    const btn = document.querySelector('.copy-all-btn');
+    btn.textContent = 'Copied to Clipboard!';
+    setTimeout(() => btn.textContent = 'Copy All Answers as Text', 2000);
+  });
+}
+
+function startOver() {
+  if (!confirm('This will clear all your quiz answers. Are you sure?')) return;
+  localStorage.removeItem('brandforge_quiz');
+  Object.keys(answers).forEach(k => delete answers[k]);
+  document.getElementById('quizContainer').style.display = 'block';
+  document.getElementById('navBar').style.display = 'flex';
+  document.getElementById('resultsContainer').classList.remove('active');
+  currentSection = 0;
+  renderQuiz();
+}
+
+
+// ═══════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════
+renderQuiz();
+</script>
+
+</body>
+</html>
